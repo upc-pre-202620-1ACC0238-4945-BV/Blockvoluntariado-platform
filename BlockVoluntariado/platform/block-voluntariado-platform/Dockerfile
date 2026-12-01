@@ -1,6 +1,6 @@
-# Multi-stage Dockerfile for BlockVoluntariado Platform Backend
-# Stage 1: Build JAR using Maven and Java 25
-FROM eclipse-temurin:25-jdk-noble AS builder
+# Multi-stage Dockerfile for BlockVoluntariado Platform Backend (Render Docker)
+# Stage 1: Build JAR using Maven and Java 21 (matches pom.xml)
+FROM eclipse-temurin:21-jdk-noble AS builder
 WORKDIR /build
 
 # Copy Maven wrapper and POM
@@ -15,8 +15,8 @@ RUN ./mvnw dependency:go-offline -B || true
 COPY src/ src/
 RUN ./mvnw clean package -DskipTests -B
 
-# Stage 2: Runtime image using Java 25 JRE
-FROM eclipse-temurin:25-jre-noble
+# Stage 2: Runtime image using Java 21 JRE
+FROM eclipse-temurin:21-jre-noble
 WORKDIR /app
 
 # Non-root security user
@@ -33,5 +33,5 @@ EXPOSE 8080
 ENV SPRING_PROFILES_ACTIVE=prod
 ENV PORT=8080
 
-# Run Spring Boot application
-ENTRYPOINT ["java", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]
+# Run Spring Boot application with container-aware JVM memory limits for Render Free tier
+ENTRYPOINT ["java", "-XX:+UseContainerSupport", "-XX:MaxRAMPercentage=75.0", "-Djava.security.egd=file:/dev/./urandom", "-jar", "app.jar"]

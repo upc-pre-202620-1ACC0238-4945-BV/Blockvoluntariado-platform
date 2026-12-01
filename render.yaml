@@ -1,0 +1,26 @@
+services:
+  - type: web
+    name: blockvoluntariado-api
+    runtime: docker
+    branch: main
+    rootDir: BlockVoluntariado/platform/block-voluntariado-platform
+    dockerfilePath: Dockerfile
+    plan: free
+    healthCheckPath: /v3/api-docs
+    envVars:
+      - key: SPRING_PROFILES_ACTIVE
+        value: prod
+      - key: DATABASE_URL
+        sync: false
+      - key: DATABASE_PORT
+        sync: false
+      - key: DATABASE_NAME
+        value: defaultdb
+      - key: DATABASE_USER
+        value: avnadmin
+      - key: DATABASE_PASSWORD
+        sync: false
+      - key: JWT_SECRET
+        sync: false
+      - key: CERT_HMAC_SECRET
+        sync: false
