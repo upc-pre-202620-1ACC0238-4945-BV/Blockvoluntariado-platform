@@ -7,6 +7,7 @@ public record PostulacionResource(
         Long convocatoriaId,
         Long volunteerId,
         String status,
+        String motivationMessage,
         String rejectionReason,
         LocalDateTime appliedAt
 ) {}

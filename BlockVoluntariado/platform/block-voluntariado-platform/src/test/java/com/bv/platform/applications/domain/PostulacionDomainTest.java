@@ -10,9 +10,10 @@ class PostulacionDomainTest {
 
     @Test
     void shouldStartPendingAndTransitionToAccepted() {
-        var postulacion = new Postulacion(10L, 5L);
+        var postulacion = new Postulacion(10L, 5L, "Quiero aportar en educación");
         assertTrue(postulacion.isPending());
         assertEquals(EstadoPostulacion.PENDIENTE, postulacion.getStatus());
+        assertEquals("Quiero aportar en educación", postulacion.getMotivationMessage());
 
         postulacion.accept();
         assertTrue(postulacion.isAccepted());

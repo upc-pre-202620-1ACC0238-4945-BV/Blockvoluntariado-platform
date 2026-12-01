@@ -15,6 +15,7 @@ public final class PostulacionResourceFromEntityAssembler {
                 entity.getConvocatoriaId(),
                 entity.getVolunteerId(),
                 entity.getStatus() != null ? entity.getStatus().name() : null,
+                entity.getMotivationMessage(),
                 entity.getRejectionReason(),
                 entity.getAppliedAt()
         );

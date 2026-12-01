@@ -79,6 +79,7 @@ CREATE TABLE IF NOT EXISTS postulaciones (
     convocatoria_id BIGINT NOT NULL,
     volunteer_id BIGINT NOT NULL,
     status VARCHAR(30) NOT NULL DEFAULT 'PENDIENTE',
+    motivation_message VARCHAR(500),
     rejection_reason VARCHAR(255),
     applied_at DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,

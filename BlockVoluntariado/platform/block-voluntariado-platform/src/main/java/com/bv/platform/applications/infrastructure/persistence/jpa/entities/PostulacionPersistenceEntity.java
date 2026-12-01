@@ -26,6 +26,9 @@ public class PostulacionPersistenceEntity extends AuditableAbstractPersistenceEn
     @Column(name = "status", nullable = false, length = 30)
     private EstadoPostulacion status;
 
+    @Column(name = "motivation_message", length = 500)
+    private String motivationMessage;
+
     @Column(name = "rejection_reason")
     private String rejectionReason;
 

@@ -47,7 +47,10 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
 
         var existing = repository.findByConvocatoriaId(command.convocatoriaId());
         if (existing.isPresent()) {
-            return Result.success(existing.get());
+            var actividad = existing.get();
+            syncAcceptedApplicants(actividad);
+            var saved = repository.save(actividad);
+            return Result.success(saved);
         }
 
         String titulo = command.titulo();
@@ -76,11 +79,23 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
 
         var actividad = existing.get();
         try {
+            syncAcceptedApplicants(actividad);
             actividad.start();
             var saved = repository.save(actividad);
             return Result.success(saved);
         } catch (IllegalStateException ex) {
             return Result.failure(ApplicationError.businessRuleViolation("INVALID_STATE_TRANSITION", ex.getMessage()));
+        }
+    }
+
+    private void syncAcceptedApplicants(ActividadVoluntariado actividad) {
+        var acceptedApplications = applicationsContextFacade.fetchAcceptedPostulacionesByConvocatoriaId(actividad.getConvocatoriaId());
+        for (var p : acceptedApplications) {
+            boolean alreadyPresent = actividad.getAsistencias().stream()
+                    .anyMatch(a -> a.getVolunteerId().equals(p.getVolunteerId()));
+            if (!alreadyPresent) {
+                actividad.recordOrUpdateAttendance(p.getId(), p.getVolunteerId(), false, 0, "Postulante aceptado");
+            }
         }
     }
 

@@ -15,6 +15,7 @@ public final class PostulacionPersistenceAssembler {
                 entity.getConvocatoriaId(),
                 entity.getVolunteerId(),
                 entity.getStatus(),
+                entity.getMotivationMessage(),
                 entity.getRejectionReason(),
                 entity.getAppliedAt()
         );
@@ -29,6 +30,7 @@ public final class PostulacionPersistenceAssembler {
         entity.setConvocatoriaId(domain.getConvocatoriaId());
         entity.setVolunteerId(domain.getVolunteerId());
         entity.setStatus(domain.getStatus());
+        entity.setMotivationMessage(domain.getMotivationMessage());
         entity.setRejectionReason(domain.getRejectionReason());
         entity.setAppliedAt(domain.getAppliedAt());
         return entity;

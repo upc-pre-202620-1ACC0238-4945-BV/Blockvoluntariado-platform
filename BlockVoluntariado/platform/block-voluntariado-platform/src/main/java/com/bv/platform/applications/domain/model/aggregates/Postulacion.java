@@ -15,6 +15,7 @@ public class Postulacion extends AbstractDomainAggregateRoot<Postulacion> {
     private Long convocatoriaId;
     private Long volunteerId;
     private EstadoPostulacion status;
+    private String motivationMessage;
     private String rejectionReason;
     private LocalDateTime appliedAt;
 
@@ -24,17 +25,27 @@ public class Postulacion extends AbstractDomainAggregateRoot<Postulacion> {
     }
 
     public Postulacion(Long id, Long convocatoriaId, Long volunteerId, EstadoPostulacion status,
-                       String rejectionReason, LocalDateTime appliedAt) {
+                       String motivationMessage, String rejectionReason, LocalDateTime appliedAt) {
         this.id = id;
         this.convocatoriaId = convocatoriaId;
         this.volunteerId = volunteerId;
         this.status = status != null ? status : EstadoPostulacion.PENDIENTE;
+        this.motivationMessage = motivationMessage;
         this.rejectionReason = rejectionReason;
         this.appliedAt = appliedAt != null ? appliedAt : LocalDateTime.now();
     }
 
+    public Postulacion(Long id, Long convocatoriaId, Long volunteerId, EstadoPostulacion status,
+                       String rejectionReason, LocalDateTime appliedAt) {
+        this(id, convocatoriaId, volunteerId, status, null, rejectionReason, appliedAt);
+    }
+
+    public Postulacion(Long convocatoriaId, Long volunteerId, String motivationMessage) {
+        this(null, convocatoriaId, volunteerId, EstadoPostulacion.PENDIENTE, motivationMessage, null, LocalDateTime.now());
+    }
+
     public Postulacion(Long convocatoriaId, Long volunteerId) {
-        this(null, convocatoriaId, volunteerId, EstadoPostulacion.PENDIENTE, null, LocalDateTime.now());
+        this(convocatoriaId, volunteerId, null);
     }
 
     public void accept() {

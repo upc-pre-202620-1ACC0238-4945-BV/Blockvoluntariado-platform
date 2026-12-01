@@ -12,7 +12,8 @@ public final class CreatePostulacionCommandFromResourceAssembler {
         Long volunteerId = resource != null && resource.volunteerId() != null && resource.volunteerId() > 0
                 ? resource.volunteerId()
                 : resolvedVolunteerId;
+        String motivation = resource != null ? resource.motivationMessage() : null;
 
-        return new CreatePostulacionCommand(convocatoriaId, volunteerId);
+        return new CreatePostulacionCommand(convocatoriaId, volunteerId, motivation);
     }
 }

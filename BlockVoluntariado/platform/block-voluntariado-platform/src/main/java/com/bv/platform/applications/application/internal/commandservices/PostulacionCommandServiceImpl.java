@@ -62,7 +62,7 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
             ));
         }
 
-        var postulacion = new Postulacion(command.convocatoriaId(), command.volunteerId());
+        var postulacion = new Postulacion(command.convocatoriaId(), command.volunteerId(), command.motivationMessage());
         var saved = repository.save(postulacion);
         return Result.success(saved);
     }
