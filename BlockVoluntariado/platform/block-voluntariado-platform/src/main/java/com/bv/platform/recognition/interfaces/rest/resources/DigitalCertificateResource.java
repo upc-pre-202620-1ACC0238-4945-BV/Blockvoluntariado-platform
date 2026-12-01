@@ -7,6 +7,9 @@ public record DigitalCertificateResource(
         Long volunteerId,
         Long convocatoriaId,
         String verificationHash,
+        String issuerSignature,
+        boolean integrityVerified,
+        String verificationMethod,
         int accreditedHours,
         String pdfDownloadUrl,
         LocalDateTime issuedAt

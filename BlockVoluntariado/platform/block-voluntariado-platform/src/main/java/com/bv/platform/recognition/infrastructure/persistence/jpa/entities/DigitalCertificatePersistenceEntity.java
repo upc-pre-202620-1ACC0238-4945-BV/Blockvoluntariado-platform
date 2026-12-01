@@ -24,6 +24,9 @@ public class DigitalCertificatePersistenceEntity extends AuditableAbstractPersis
     @Column(name = "verification_hash", nullable = false, unique = true, length = 64)
     private String verificationHash;
 
+    @Column(name = "issuer_signature", length = 64)
+    private String issuerSignature;
+
     @Column(name = "accredited_hours", nullable = false)
     private int accreditedHours;
 
