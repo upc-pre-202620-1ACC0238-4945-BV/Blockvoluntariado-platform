@@ -25,9 +25,9 @@ jobs:
           distribution: 'temurin'
           cache: 'maven'
 
-      - name: Build with Maven
+      - name: Build and test with Maven
         working-directory: BlockVoluntariado/platform/block-voluntariado-platform
-        run: chmod +x mvnw && ./mvnw clean package -DskipTests
+        run: chmod +x mvnw && ./mvnw clean package
 
       - name: Upload artifact for deployment job
         uses: actions/upload-artifact@v4

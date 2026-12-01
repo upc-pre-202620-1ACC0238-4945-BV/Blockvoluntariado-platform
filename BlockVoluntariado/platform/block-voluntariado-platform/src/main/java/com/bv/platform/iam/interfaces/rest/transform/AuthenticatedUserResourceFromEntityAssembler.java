@@ -10,7 +10,11 @@ public final class AuthenticatedUserResourceFromEntityAssembler {
     }
 
     public static AuthenticatedUserResource toResourceFromEntity(User user, String token) {
+        return toResourceFromEntity(user, token, null);
+    }
+
+    public static AuthenticatedUserResource toResourceFromEntity(User user, String token, Long volunteerId) {
         var roles = user.getRoles().stream().map(Role::getStringName).toList();
-        return new AuthenticatedUserResource(user.getId(), user.getUsername(), token, roles);
+        return new AuthenticatedUserResource(user.getId(), user.getUsername(), token, roles, volunteerId);
     }
 }
