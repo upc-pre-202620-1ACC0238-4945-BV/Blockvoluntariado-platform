@@ -1,0 +1,154 @@
+package com.bv.platform.integration;
+
+import org.junit.jupiter.api.BeforeEach;
+import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.json.JsonParserFactory;
+import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.context.ActiveProfiles;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.setup.MockMvcBuilders;
+import org.springframework.web.context.WebApplicationContext;
+
+import java.time.LocalDate;
+import java.util.UUID;
+
+import static org.springframework.security.test.web.servlet.setup.SecurityMockMvcConfigurers.springSecurity;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
+
+@SpringBootTest
+@ActiveProfiles("test")
+class ApplicationAndRecognitionIntegrationTest {
+
+    @Autowired
+    private WebApplicationContext context;
+
+    private MockMvc mockMvc;
+
+    @BeforeEach
+    void setup() {
+        this.mockMvc = MockMvcBuilders.webAppContextSetup(context)
+                .apply(springSecurity())
+                .build();
+    }
+
+    @Test
+    void shouldPreventDuplicateApplicationsAcceptRecordAttendanceAndVerifyCertificate() throws Exception {
+        String suffix = UUID.randomUUID().toString().substring(0, 8);
+        String ongEmail = "ong." + suffix + "@ngo.org";
+        String studentEmail = "student." + suffix + "@upc.edu.pe";
+
+        mockMvc.perform(post("/api/v1/auth/register/ong")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + ongEmail + "\",\"password\":\"Password123!\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/v1/auth/register/student")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"email\":\"" + studentEmail + "\",\"password\":\"Password123!\"}"))
+                .andExpect(status().isCreated());
+
+        var ongLogin = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"username\":\"" + ongEmail + "\",\"password\":\"Password123!\"}"))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString());
+        String ongToken = (String) ongLogin.get("token");
+
+        var studentLogin = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/auth/login")
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"username\":\"" + studentEmail + "\",\"password\":\"Password123!\"}"))
+                        .andExpect(status().isOk())
+                        .andReturn().getResponse().getContentAsString());
+        String studentToken = (String) studentLogin.get("token");
+        long volunteerId = ((Number) studentLogin.get("volunteerId")).longValue();
+
+        LocalDate date = LocalDate.now().plusDays(7);
+        var convMap = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/convocatorias")
+                                .header("Authorization", "Bearer " + ongToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {
+                                          "title": "Digital Literacy %s",
+                                          "description": "Tech workshops",
+                                          "causeType": "Education",
+                                          "totalVacancies": 5,
+                                          "horario": {"startDate":"%s","endDate":"%s","startTime":"10:00","endTime":"13:00"},
+                                          "ubicacion": {"district":"Barranco","addressLine":"Plaza 10","latitude":-12.1492,"longitude":-77.0218}
+                                        }
+                                        """.formatted(suffix, date, date)))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString());
+        long convocatoriaId = ((Number) convMap.get("id")).longValue();
+
+        mockMvc.perform(patch("/api/v1/convocatorias/" + convocatoriaId + "/publicar")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk());
+
+        // Student applies once -> 201 Created
+        var postulacionMap = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/convocatorias/" + convocatoriaId + "/postulaciones")
+                                .header("Authorization", "Bearer " + studentToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"volunteerId\":" + volunteerId + "}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.status").value("PENDIENTE"))
+                        .andReturn().getResponse().getContentAsString());
+        long postulacionId = ((Number) postulacionMap.get("id")).longValue();
+
+        // Duplicate application -> 409 Conflict
+        mockMvc.perform(post("/api/v1/convocatorias/" + convocatoriaId + "/postulaciones")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"volunteerId\":" + volunteerId + "}"))
+                .andExpect(status().isConflict());
+
+        // NGO accepts application -> 200 OK
+        mockMvc.perform(patch("/api/v1/postulaciones/" + postulacionId + "/aceptar")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ACEPTADA"));
+
+        // Create activity & record attendance
+        var actMap = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/actividades")
+                                .header("Authorization", "Bearer " + ongToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("""
+                                        {"convocatoriaId": %d, "titulo": "Workshop Day", "fechaActividad": "%s"}
+                                        """.formatted(convocatoriaId, date)))
+                        .andExpect(status().isCreated())
+                        .andReturn().getResponse().getContentAsString());
+        long actividadId = ((Number) actMap.get("id")).longValue();
+
+        mockMvc.perform(post("/api/v1/actividades/" + actividadId + "/asistencias")
+                        .header("Authorization", "Bearer " + ongToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"postulacionId": %d, "volunteerId": %d, "isPresent": true, "certifiedHours": 4, "supervisorNotes": "Completed"}
+                                """.formatted(postulacionId, volunteerId)))
+                .andExpect(status().isOk());
+
+        // Issue certificate & verify publicly
+        var certMap = JsonParserFactory.getJsonParser().parseMap(
+                mockMvc.perform(post("/api/v1/volunteers/" + volunteerId + "/certificados")
+                                .header("Authorization", "Bearer " + ongToken)
+                                .contentType(MediaType.APPLICATION_JSON)
+                                .content("{\"convocatoriaId\": " + convocatoriaId + ", \"accreditedHours\": 4}"))
+                        .andExpect(status().isCreated())
+                        .andExpect(jsonPath("$.integrityVerified").value(true))
+                        .andExpect(jsonPath("$.verificationMethod").value("SHA-256 + Server HMAC-SHA256"))
+                        .andReturn().getResponse().getContentAsString());
+        String hash = (String) certMap.get("verificationHash");
+
+        mockMvc.perform(get("/api/v1/certificados/verificar/" + hash))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.verificationHash").value(hash))
+                .andExpect(jsonPath("$.integrityVerified").value(true));
+    }
+}

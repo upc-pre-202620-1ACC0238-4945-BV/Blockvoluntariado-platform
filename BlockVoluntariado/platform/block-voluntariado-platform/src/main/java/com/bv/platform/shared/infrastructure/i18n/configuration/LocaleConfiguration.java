@@ -17,8 +17,13 @@ public class LocaleConfiguration {
     @Bean
     public LocaleResolver localeResolver() {
         var resolver = new AcceptHeaderLocaleResolver();
-        resolver.setDefaultLocale(Locale.ENGLISH);
-        resolver.setSupportedLocales(List.of(Locale.ENGLISH, Locale.forLanguageTag("es")));
+        resolver.setDefaultLocale(Locale.US);
+        resolver.setSupportedLocales(List.of(
+                Locale.US,
+                Locale.ENGLISH,
+                Locale.forLanguageTag("es-419"),
+                Locale.forLanguageTag("es")
+        ));
         return resolver;
     }
 }

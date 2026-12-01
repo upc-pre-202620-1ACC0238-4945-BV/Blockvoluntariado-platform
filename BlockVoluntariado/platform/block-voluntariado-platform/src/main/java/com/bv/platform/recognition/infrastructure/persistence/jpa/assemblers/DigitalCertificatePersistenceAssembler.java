@@ -15,6 +15,7 @@ public final class DigitalCertificatePersistenceAssembler {
                 entity.getVolunteerId(),
                 entity.getConvocatoriaId(),
                 entity.getVerificationHash(),
+                entity.getIssuerSignature(),
                 entity.getAccreditedHours(),
                 entity.getPdfDownloadUrl(),
                 entity.getIssuedAt()
@@ -30,6 +31,7 @@ public final class DigitalCertificatePersistenceAssembler {
         entity.setVolunteerId(domain.getVolunteerId());
         entity.setConvocatoriaId(domain.getConvocatoriaId());
         entity.setVerificationHash(domain.getVerificationHash());
+        entity.setIssuerSignature(domain.getIssuerSignature());
         entity.setAccreditedHours(domain.getAccreditedHours());
         entity.setPdfDownloadUrl(domain.getPdfDownloadUrl());
         entity.setIssuedAt(domain.getIssuedAt());

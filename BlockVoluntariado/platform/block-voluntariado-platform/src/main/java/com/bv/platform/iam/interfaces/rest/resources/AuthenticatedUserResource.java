@@ -6,6 +6,7 @@ public record AuthenticatedUserResource(
         Long id,
         String username,
         String token,
-        List<String> roles
+        List<String> roles,
+        Long volunteerId
 ) {
 }

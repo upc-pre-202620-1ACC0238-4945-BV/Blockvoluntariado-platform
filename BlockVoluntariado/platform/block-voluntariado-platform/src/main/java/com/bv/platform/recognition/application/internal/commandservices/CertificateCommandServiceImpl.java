@@ -9,6 +9,7 @@ import com.bv.platform.shared.application.result.ApplicationError;
 import com.bv.platform.shared.application.result.Result;
 import com.bv.platform.volunteering.interfaces.acl.VolunteeringContextFacade;
 import com.bv.platform.volunteers.interfaces.acl.VolunteersContextFacade;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -18,15 +19,18 @@ public class CertificateCommandServiceImpl implements CertificateCommandService 
     private final VolunteersContextFacade volunteersContextFacade;
     private final VolunteeringContextFacade volunteeringContextFacade;
     private final ParticipationContextFacade participationContextFacade;
+    private final String certificateHmacSecret;
 
     public CertificateCommandServiceImpl(DigitalCertificateRepository repository,
                                          VolunteersContextFacade volunteersContextFacade,
                                          VolunteeringContextFacade volunteeringContextFacade,
-                                         ParticipationContextFacade participationContextFacade) {
+                                         ParticipationContextFacade participationContextFacade,
+                                         @Value("${recognition.certificate.hmac-secret:BlockVoluntariadoCertificateHmacSecretKey2026Upc}") String certificateHmacSecret) {
         this.repository = repository;
         this.volunteersContextFacade = volunteersContextFacade;
         this.volunteeringContextFacade = volunteeringContextFacade;
         this.participationContextFacade = participationContextFacade;
+        this.certificateHmacSecret = certificateHmacSecret;
     }
 
     @Override
@@ -57,7 +61,7 @@ public class CertificateCommandServiceImpl implements CertificateCommandService 
             hours = 4; // Default standard hours if none registered in field activity
         }
 
-        var certificate = new DigitalCertificate(command.volunteerId(), command.convocatoriaId(), hours);
+        var certificate = new DigitalCertificate(command.volunteerId(), command.convocatoriaId(), hours, certificateHmacSecret);
         var saved = repository.save(certificate);
         return Result.success(saved);
     }
