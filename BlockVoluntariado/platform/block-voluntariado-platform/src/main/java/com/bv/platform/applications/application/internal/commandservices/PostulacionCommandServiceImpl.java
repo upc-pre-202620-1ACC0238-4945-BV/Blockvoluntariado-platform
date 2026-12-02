@@ -68,6 +68,13 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var postulacion = new Postulacion(command.convocatoriaId(), command.volunteerId(), command.motivationMessage());
+        boolean reserved = volunteeringContextFacade.incrementOccupiedVacancies(command.convocatoriaId());
+        if (!reserved) {
+            return Result.failure(ApplicationError.businessRuleViolation(
+                    "NO_VACANCIES",
+                    "La convocatoria no cuenta con vacantes disponibles."
+            ));
+        }
         var saved = repository.save(postulacion);
         notifySafely(() -> {
             Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(saved.getConvocatoriaId());
@@ -102,14 +109,6 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
             return Result.failure(ApplicationError.businessRuleViolation("INVALID_STATE_TRANSITION", ex.getMessage()));
         }
 
-        boolean incremented = volunteeringContextFacade.incrementOccupiedVacancies(postulacion.getConvocatoriaId());
-        if (!incremented) {
-            return Result.failure(ApplicationError.businessRuleViolation(
-                    "NO_VACANCIES",
-                    "No se pudo aceptar la postulación porque no quedan vacantes disponibles."
-            ));
-        }
-
         var saved = repository.save(postulacion);
         notifySafely(() -> {
             Long userId = volunteersContextFacade.getVolunteerUserId(saved.getVolunteerId());
@@ -134,14 +133,16 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var postulacion = existing.get();
-        if (postulacion.isAccepted()) {
-            volunteeringContextFacade.decrementOccupiedVacancies(postulacion.getConvocatoriaId());
-        }
+        boolean releasesSpot = postulacion.isPending() || postulacion.isAccepted();
 
         try {
             postulacion.reject(command.reason());
         } catch (IllegalStateException ex) {
             return Result.failure(ApplicationError.businessRuleViolation("INVALID_STATE_TRANSITION", ex.getMessage()));
+        }
+
+        if (releasesSpot) {
+            volunteeringContextFacade.decrementOccupiedVacancies(postulacion.getConvocatoriaId());
         }
 
         var saved = repository.save(postulacion);
@@ -171,14 +172,16 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var postulacion = existing.get();
-        if (postulacion.isAccepted()) {
-            volunteeringContextFacade.decrementOccupiedVacancies(postulacion.getConvocatoriaId());
-        }
+        boolean releasesSpot = postulacion.isPending() || postulacion.isAccepted();
 
         try {
             postulacion.cancel();
         } catch (IllegalStateException ex) {
             return Result.failure(ApplicationError.businessRuleViolation("INVALID_STATE_TRANSITION", ex.getMessage()));
+        }
+
+        if (releasesSpot) {
+            volunteeringContextFacade.decrementOccupiedVacancies(postulacion.getConvocatoriaId());
         }
 
         var saved = repository.save(postulacion);

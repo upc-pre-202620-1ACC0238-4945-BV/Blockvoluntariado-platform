@@ -123,6 +123,12 @@ class ApplicationAndRecognitionIntegrationTest {
                         .andReturn().getResponse().getContentAsString());
         long postulacionId = ((Number) postulacionMap.get("id")).longValue();
 
+        // Vacancy is immediately reserved upon student registration (5 total -> 1 occupied, 4 remaining)
+        mockMvc.perform(get("/api/v1/convocatorias/" + convocatoriaId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.occupiedVacancies").value(1))
+                .andExpect(jsonPath("$.remainingVacancies").value(4));
+
         // Duplicate application -> 409 Conflict
         mockMvc.perform(post("/api/v1/convocatorias/" + convocatoriaId + "/postulaciones")
                         .header("Authorization", "Bearer " + studentToken)
@@ -130,11 +136,16 @@ class ApplicationAndRecognitionIntegrationTest {
                         .content("{\"volunteerId\":" + volunteerId + "}"))
                 .andExpect(status().isConflict());
 
-        // NGO accepts application -> 200 OK
+        // NGO accepts application -> 200 OK (keeps reserved spot at 1, no double increment)
         mockMvc.perform(patch("/api/v1/postulaciones/" + postulacionId + "/aceptar")
                         .header("Authorization", "Bearer " + ongToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACEPTADA"));
+
+        mockMvc.perform(get("/api/v1/convocatorias/" + convocatoriaId))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.occupiedVacancies").value(1))
+                .andExpect(jsonPath("$.remainingVacancies").value(4));
 
         // Reject certificate issuance before activity starts/completes
         mockMvc.perform(post("/api/v1/volunteers/" + volunteerId + "/certificados")
