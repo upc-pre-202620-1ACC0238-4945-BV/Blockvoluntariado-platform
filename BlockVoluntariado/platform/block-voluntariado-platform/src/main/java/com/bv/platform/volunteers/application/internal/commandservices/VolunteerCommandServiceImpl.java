@@ -49,9 +49,16 @@ public class VolunteerCommandServiceImpl implements VolunteerCommandService {
             return Result.failure(ApplicationError.notFound("VolunteerProfile", String.valueOf(command.volunteerId())));
         }
         var profile = existing.get();
+        String nextDni = command.dniDocument() != null ? command.dniDocument().trim() : null;
+        if (nextDni != null && !nextDni.isBlank() && !nextDni.equals(profile.getDniDocument())) {
+            if (repository.existsByDniDocument(nextDni)) {
+                return Result.failure(ApplicationError.conflict("VolunteerProfile", "El DNI ingresado ya se encuentra registrado por otro usuario."));
+            }
+        }
         profile.updateProfile(
                 command.firstName(),
                 command.lastName(),
+                nextDni,
                 command.universityName(),
                 command.studentCode(),
                 command.phoneNumber()

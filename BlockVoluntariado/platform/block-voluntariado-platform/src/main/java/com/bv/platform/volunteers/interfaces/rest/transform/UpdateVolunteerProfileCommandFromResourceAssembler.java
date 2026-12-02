@@ -15,7 +15,8 @@ public final class UpdateVolunteerProfileCommandFromResourceAssembler {
                 resource.lastName(),
                 resource.universityName(),
                 resource.studentCode(),
-                resource.phoneNumber()
+                resource.phoneNumber(),
+                resource.dniDocument()
         );
     }
 }

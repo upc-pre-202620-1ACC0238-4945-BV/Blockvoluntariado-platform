@@ -9,6 +9,10 @@ public final class EvaluacionResourceFromEntityAssembler {
     }
 
     public static EvaluacionResource toResourceFromEntity(Evaluacion entity) {
+        return toResourceFromEntity(entity, null, null);
+    }
+
+    public static EvaluacionResource toResourceFromEntity(Evaluacion entity, String evaluadorName, String evaluadorUsername) {
         if (entity == null) return null;
         return new EvaluacionResource(
                 entity.getId(),
@@ -17,7 +21,9 @@ public final class EvaluacionResourceFromEntityAssembler {
                 entity.getTipoEvaluador() != null ? entity.getTipoEvaluador().name() : null,
                 entity.getScore(),
                 entity.getFeedback(),
-                entity.getFecha()
+                entity.getFecha(),
+                evaluadorName,
+                evaluadorUsername
         );
     }
 }

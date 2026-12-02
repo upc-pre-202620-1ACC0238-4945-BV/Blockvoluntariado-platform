@@ -74,6 +74,7 @@ public class CertificadosController {
         return DigitalCertificateResourceFromEntityAssembler.toResourceFromEntity(
                 cert,
                 cert.verifyIntegrity(certificateHmacSecret),
+                orgId,
                 title,
                 orgName,
                 volunteerName,

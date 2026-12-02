@@ -47,7 +47,15 @@ public class VolunteerProfile extends AbstractDomainAggregateRoot<VolunteerProfi
 
     public void updateProfile(String firstName, String lastName, String universityName,
                               String studentCode, String phoneNumber) {
+        updateProfile(firstName, lastName, null, universityName, studentCode, phoneNumber);
+    }
+
+    public void updateProfile(String firstName, String lastName, String dniDocument,
+                              String universityName, String studentCode, String phoneNumber) {
         this.name = new PersonalName(firstName, lastName);
+        if (dniDocument != null && !dniDocument.isBlank()) {
+            this.dniDocument = dniDocument.trim();
+        }
         this.universityName = universityName;
         this.studentCode = studentCode;
         this.phoneNumber = phoneNumber;

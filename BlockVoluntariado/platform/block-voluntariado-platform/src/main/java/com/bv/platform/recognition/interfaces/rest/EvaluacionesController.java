@@ -1,12 +1,18 @@
 package com.bv.platform.recognition.interfaces.rest;
 
+import com.bv.platform.applications.interfaces.acl.ApplicationsContextFacade;
 import com.bv.platform.iam.interfaces.acl.IamContextFacade;
+import com.bv.platform.notifications.domain.model.valueobjects.NotificationType;
+import com.bv.platform.notifications.interfaces.acl.NotificationsContextFacade;
+import com.bv.platform.organizations.interfaces.acl.OrganizationsContextFacade;
 import com.bv.platform.recognition.application.commandservices.EvaluacionCommandService;
 import com.bv.platform.recognition.application.queryservices.EvaluacionQueryService;
+import com.bv.platform.recognition.domain.model.aggregates.Evaluacion;
 import com.bv.platform.recognition.domain.model.queries.GetEvaluacionesByTargetIdQuery;
 import com.bv.platform.recognition.domain.model.valueobjects.TipoEvaluador;
 import com.bv.platform.recognition.interfaces.rest.resources.CreateEvaluacionResource;
 import com.bv.platform.recognition.interfaces.rest.resources.EvaluacionResource;
+import com.bv.platform.recognition.interfaces.rest.resources.ParticipantRatingSummaryResource;
 import com.bv.platform.recognition.interfaces.rest.transform.CreateEvaluacionCommandFromResourceAssembler;
 import com.bv.platform.recognition.interfaces.rest.transform.EvaluacionResourceFromEntityAssembler;
 import com.bv.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
@@ -33,15 +39,44 @@ public class EvaluacionesController {
     private final EvaluacionQueryService queryService;
     private final IamContextFacade iamContextFacade;
     private final VolunteersContextFacade volunteersContextFacade;
+    private final OrganizationsContextFacade organizationsContextFacade;
+    private final ApplicationsContextFacade applicationsContextFacade;
+    private final NotificationsContextFacade notificationsContextFacade;
 
     public EvaluacionesController(EvaluacionCommandService commandService,
                                   EvaluacionQueryService queryService,
                                   IamContextFacade iamContextFacade,
-                                  VolunteersContextFacade volunteersContextFacade) {
+                                  VolunteersContextFacade volunteersContextFacade,
+                                  OrganizationsContextFacade organizationsContextFacade,
+                                  ApplicationsContextFacade applicationsContextFacade,
+                                  NotificationsContextFacade notificationsContextFacade) {
         this.commandService = commandService;
         this.queryService = queryService;
         this.iamContextFacade = iamContextFacade;
         this.volunteersContextFacade = volunteersContextFacade;
+        this.organizationsContextFacade = organizationsContextFacade;
+        this.applicationsContextFacade = applicationsContextFacade;
+        this.notificationsContextFacade = notificationsContextFacade;
+    }
+
+    private EvaluacionResource toEnrichedResource(Evaluacion entity) {
+        String name = null;
+        String username = null;
+        if (entity.getTipoEvaluador() == TipoEvaluador.VOLUNTARIO) {
+            name = volunteersContextFacade.getVolunteerFullName(entity.getEvaluadorId());
+            Long userId = volunteersContextFacade.getVolunteerUserId(entity.getEvaluadorId());
+            if (userId != null && userId > 0) {
+                username = iamContextFacade.fetchUsernameByUserId(userId);
+            }
+        } else if (entity.getTipoEvaluador() == TipoEvaluador.ONG) {
+            name = organizationsContextFacade.getOrganizationName(entity.getEvaluadorId());
+            username = iamContextFacade.fetchUsernameByUserId(entity.getEvaluadorId());
+        }
+        return EvaluacionResourceFromEntityAssembler.toResourceFromEntity(
+                entity,
+                (name != null && !name.isBlank()) ? name : null,
+                (username != null && !username.isBlank()) ? username : null
+        );
     }
 
     @PostMapping("/voluntarios/{volunteerId}")
@@ -63,9 +98,27 @@ public class EvaluacionesController {
                 resource
         );
         var result = commandService.handle(command);
+        result.toOptional().ifPresent(ev -> {
+            try {
+                Long studentUserId = volunteersContextFacade.getVolunteerUserId(volunteerId);
+                if (studentUserId != null && studentUserId > 0) {
+                    String orgName = organizationsContextFacade.getOrganizationName(ev.getEvaluadorId());
+                    String comment = (ev.getFeedback() != null && !ev.getFeedback().isBlank())
+                            ? " · \"" + ev.getFeedback() + "\""
+                            : "";
+                    notificationsContextFacade.sendNotification(
+                            studentUserId,
+                            "Nueva calificación recibida (" + ev.getScore() + "★)",
+                            orgName + " evaluó tu desempeño con " + ev.getScore() + "/5 estrellas" + comment,
+                            NotificationType.SISTEMA
+                    );
+                }
+            } catch (Exception ignored) {
+            }
+        });
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                EvaluacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toEnrichedResource,
                 HttpStatus.CREATED
         );
     }
@@ -92,9 +145,27 @@ public class EvaluacionesController {
                 resource
         );
         var result = commandService.handle(command);
+        result.toOptional().ifPresent(ev -> {
+            try {
+                String studentName = volunteersContextFacade.getVolunteerFullName(ev.getEvaluadorId());
+                if (studentName == null || studentName.isBlank()) {
+                    studentName = "Un voluntario";
+                }
+                String comment = (ev.getFeedback() != null && !ev.getFeedback().isBlank())
+                        ? " · \"" + ev.getFeedback() + "\""
+                        : "";
+                notificationsContextFacade.sendNotification(
+                        ongId,
+                        "Nueva calificación de voluntario (" + ev.getScore() + "★)",
+                        studentName + " te evaluó con " + ev.getScore() + "/5 estrellas" + comment,
+                        NotificationType.SISTEMA
+                );
+            } catch (Exception ignored) {
+            }
+        });
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                EvaluacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toEnrichedResource,
                 HttpStatus.CREATED
         );
     }
@@ -105,8 +176,50 @@ public class EvaluacionesController {
         var query = new GetEvaluacionesByTargetIdQuery(targetId);
         var reviews = queryService.handle(query);
         var resources = reviews.stream()
-                .map(EvaluacionResourceFromEntityAssembler::toResourceFromEntity)
+                .sorted((a, b) -> Long.compare(
+                        b.getId() != null ? b.getId() : 0L,
+                        a.getId() != null ? a.getId() : 0L
+                ))
+                .map(this::toEnrichedResource)
                 .toList();
         return ResponseEntity.ok(resources);
+    }
+
+    @GetMapping("/convocatoria/{convocatoriaId}/participantes")
+    @Operation(summary = "Participantes y calificaciones de un voluntariado", description = "Lista los participantes aceptados en una convocatoria junto con su usuario y calificaciones recibidas de organizaciones.")
+    public ResponseEntity<List<ParticipantRatingSummaryResource>> getParticipantRatingsByConvocatoria(
+            @PathVariable Long convocatoriaId) {
+        var accepted = applicationsContextFacade.fetchAcceptedPostulacionesByConvocatoriaId(convocatoriaId);
+        var summaries = accepted.stream().map(app -> {
+            Long volId = app.getVolunteerId();
+            String volName = volunteersContextFacade.getVolunteerFullName(volId);
+            if (volName == null || volName.isBlank()) {
+                volName = "Voluntario #" + volId;
+            }
+            Long userId = volunteersContextFacade.getVolunteerUserId(volId);
+            String username = (userId != null && userId > 0)
+                    ? iamContextFacade.fetchUsernameByUserId(userId)
+                    : null;
+            var volReviews = queryService.handle(new GetEvaluacionesByTargetIdQuery(volId)).stream()
+                    .filter(r -> r.getTipoEvaluador() == TipoEvaluador.ONG)
+                    .sorted((a, b) -> Long.compare(
+                            b.getId() != null ? b.getId() : 0L,
+                            a.getId() != null ? a.getId() : 0L
+                    ))
+                    .map(this::toEnrichedResource)
+                    .toList();
+            double avg = volReviews.isEmpty()
+                    ? 0.0
+                    : volReviews.stream().mapToInt(EvaluacionResource::score).average().orElse(0.0);
+            return new ParticipantRatingSummaryResource(
+                    volId,
+                    volName,
+                    (username != null && !username.isBlank()) ? username : null,
+                    Math.round(avg * 10.0) / 10.0,
+                    volReviews.size(),
+                    volReviews
+            );
+        }).toList();
+        return ResponseEntity.ok(summaries);
     }
 }

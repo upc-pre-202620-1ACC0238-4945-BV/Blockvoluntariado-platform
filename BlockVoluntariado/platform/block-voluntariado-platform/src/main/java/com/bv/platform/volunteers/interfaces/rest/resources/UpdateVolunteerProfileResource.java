@@ -16,6 +16,17 @@ public record UpdateVolunteerProfileResource(
         String studentCode,
 
         @NotBlank(message = "phoneNumber is required")
-        String phoneNumber
+        String phoneNumber,
+
+        String dniDocument
 ) {
+    public UpdateVolunteerProfileResource(
+            String firstName,
+            String lastName,
+            String universityName,
+            String studentCode,
+            String phoneNumber
+    ) {
+        this(firstName, lastName, universityName, studentCode, phoneNumber, null);
+    }
 }
