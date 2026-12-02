@@ -12,5 +12,31 @@ public record DigitalCertificateResource(
         String verificationMethod,
         int accreditedHours,
         String pdfDownloadUrl,
-        LocalDateTime issuedAt
-) {}
+        LocalDateTime issuedAt,
+        String convocatoriaTitle,
+        String organizationName,
+        String volunteerName,
+        String district,
+        String addressLine,
+        String startDate,
+        String endDate,
+        String startTime,
+        String endTime
+) {
+    public DigitalCertificateResource(
+            Long id,
+            Long volunteerId,
+            Long convocatoriaId,
+            String verificationHash,
+            String issuerSignature,
+            boolean integrityVerified,
+            String verificationMethod,
+            int accreditedHours,
+            String pdfDownloadUrl,
+            LocalDateTime issuedAt
+    ) {
+        this(id, volunteerId, convocatoriaId, verificationHash, issuerSignature, integrityVerified,
+                verificationMethod, accreditedHours, pdfDownloadUrl, issuedAt,
+                null, null, null, null, null, null, null, null, null);
+    }
+}

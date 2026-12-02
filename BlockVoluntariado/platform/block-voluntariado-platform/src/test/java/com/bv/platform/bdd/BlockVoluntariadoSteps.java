@@ -183,12 +183,20 @@ public class BlockVoluntariadoSteps {
                         .andReturn().getResponse().getContentAsString());
         long actividadId = ((Number) act.get("id")).longValue();
 
+        mockMvc.perform(patch("/api/v1/actividades/" + actividadId + "/iniciar")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk());
+
         mockMvc.perform(post("/api/v1/actividades/" + actividadId + "/asistencias")
                         .header("Authorization", "Bearer " + ongToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"postulacionId": %d, "volunteerId": %d, "isPresent": true, "certifiedHours": %d, "supervisorNotes": "Verified"}
+                                {"attendances": [{"postulacionId": %d, "volunteerId": %d, "isPresent": true, "certifiedHours": %d, "supervisorNotes": "Verified"}]}
                                 """.formatted(postulacionId, volunteerId, hours)))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(patch("/api/v1/actividades/" + actividadId + "/finalizar")
+                        .header("Authorization", "Bearer " + ongToken))
                 .andExpect(status().isOk());
     }
 

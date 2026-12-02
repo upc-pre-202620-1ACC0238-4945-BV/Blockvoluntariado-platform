@@ -18,6 +18,22 @@ public final class DigitalCertificateResourceFromEntityAssembler {
     }
 
     public static DigitalCertificateResource toResourceFromEntity(DigitalCertificate entity, boolean integrityVerified) {
+        return toResourceFromEntity(entity, integrityVerified, null, null, null, null, null, null, null, null, null);
+    }
+
+    public static DigitalCertificateResource toResourceFromEntity(
+            DigitalCertificate entity,
+            boolean integrityVerified,
+            String convocatoriaTitle,
+            String organizationName,
+            String volunteerName,
+            String district,
+            String addressLine,
+            String startDate,
+            String endDate,
+            String startTime,
+            String endTime
+    ) {
         if (entity == null) return null;
         return new DigitalCertificateResource(
                 entity.getId(),
@@ -29,7 +45,16 @@ public final class DigitalCertificateResourceFromEntityAssembler {
                 DigitalCertificate.VERIFICATION_METHOD,
                 entity.getAccreditedHours(),
                 entity.getPdfDownloadUrl(),
-                entity.getIssuedAt()
+                entity.getIssuedAt(),
+                convocatoriaTitle,
+                organizationName,
+                volunteerName,
+                district,
+                addressLine,
+                startDate,
+                endDate,
+                startTime,
+                endTime
         );
     }
 }

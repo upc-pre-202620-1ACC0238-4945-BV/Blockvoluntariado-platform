@@ -30,4 +30,18 @@ public class VolunteersContextFacade {
     public void addAccumulatedHours(Long volunteerId, int hours) {
         commandService.addAccumulatedHours(volunteerId, hours);
     }
+
+    public String getVolunteerFullName(Long volunteerId) {
+        if (volunteerId == null) return null;
+        return queryService.handle(new GetVolunteerProfileByIdQuery(volunteerId))
+                .map(profile -> profile.getName() != null ? profile.getName().getFullName() : null)
+                .orElse(null);
+    }
+
+    public Long getVolunteerUserId(Long volunteerId) {
+        if (volunteerId == null) return null;
+        return queryService.handle(new GetVolunteerProfileByIdQuery(volunteerId))
+                .map(profile -> profile.getUserId())
+                .orElse(null);
+    }
 }

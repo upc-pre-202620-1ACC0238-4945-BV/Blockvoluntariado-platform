@@ -14,7 +14,9 @@ import com.bv.platform.applications.interfaces.rest.resources.RejectPostulacionR
 import com.bv.platform.applications.interfaces.rest.transform.CreatePostulacionCommandFromResourceAssembler;
 import com.bv.platform.applications.interfaces.rest.transform.PostulacionResourceFromEntityAssembler;
 import com.bv.platform.iam.interfaces.acl.IamContextFacade;
+import com.bv.platform.organizations.interfaces.acl.OrganizationsContextFacade;
 import com.bv.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
+import com.bv.platform.volunteering.interfaces.acl.VolunteeringContextFacade;
 import com.bv.platform.volunteers.interfaces.acl.VolunteersContextFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
@@ -37,15 +39,39 @@ public class PostulacionesController {
     private final PostulacionQueryService queryService;
     private final IamContextFacade iamContextFacade;
     private final VolunteersContextFacade volunteersContextFacade;
+    private final VolunteeringContextFacade volunteeringContextFacade;
+    private final OrganizationsContextFacade organizationsContextFacade;
 
     public PostulacionesController(PostulacionCommandService commandService,
                                    PostulacionQueryService queryService,
                                    IamContextFacade iamContextFacade,
-                                   VolunteersContextFacade volunteersContextFacade) {
+                                   VolunteersContextFacade volunteersContextFacade,
+                                   VolunteeringContextFacade volunteeringContextFacade,
+                                   OrganizationsContextFacade organizationsContextFacade) {
         this.commandService = commandService;
         this.queryService = queryService;
         this.iamContextFacade = iamContextFacade;
         this.volunteersContextFacade = volunteersContextFacade;
+        this.volunteeringContextFacade = volunteeringContextFacade;
+        this.organizationsContextFacade = organizationsContextFacade;
+    }
+
+    private PostulacionResource toResource(com.bv.platform.applications.domain.model.aggregates.Postulacion p) {
+        String convTitle = volunteeringContextFacade.getConvocatoriaTitle(p.getConvocatoriaId());
+        Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(p.getConvocatoriaId());
+        String orgName = organizationsContextFacade.getOrganizationName(orgId);
+        String volunteerName = volunteersContextFacade.getVolunteerFullName(p.getVolunteerId());
+        Long volUserId = volunteersContextFacade.getVolunteerUserId(p.getVolunteerId());
+        String volunteerUsername = (volUserId != null && volUserId > 0)
+                ? iamContextFacade.fetchUsernameByUserId(volUserId)
+                : null;
+        return PostulacionResourceFromEntityAssembler.toResourceFromEntity(
+                p,
+                convTitle,
+                orgName,
+                volunteerName,
+                (volunteerUsername != null && !volunteerUsername.isBlank()) ? volunteerUsername : null
+        );
     }
 
     @PostMapping("/api/v1/convocatorias/{convocatoriaId}/postulaciones")
@@ -71,7 +97,7 @@ public class PostulacionesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                PostulacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.CREATED
         );
     }
@@ -82,7 +108,7 @@ public class PostulacionesController {
         var query = new GetPostulacionesByConvocatoriaIdQuery(convocatoriaId);
         var postulaciones = queryService.handle(query);
         var resources = postulaciones.stream()
-                .map(PostulacionResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .toList();
         return ResponseEntity.ok(resources);
     }
@@ -94,7 +120,7 @@ public class PostulacionesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                PostulacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -108,7 +134,7 @@ public class PostulacionesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                PostulacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -120,7 +146,7 @@ public class PostulacionesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                PostulacionResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -131,7 +157,7 @@ public class PostulacionesController {
         var query = new GetPostulacionesByVolunteerIdQuery(volunteerId);
         var postulaciones = queryService.handle(query);
         var resources = postulaciones.stream()
-                .map(PostulacionResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .toList();
         return ResponseEntity.ok(resources);
     }
@@ -142,7 +168,7 @@ public class PostulacionesController {
         var query = new GetPostulacionByIdQuery(postulacionId);
         var postulacion = queryService.handle(query);
         return postulacion
-                .map(PostulacionResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }

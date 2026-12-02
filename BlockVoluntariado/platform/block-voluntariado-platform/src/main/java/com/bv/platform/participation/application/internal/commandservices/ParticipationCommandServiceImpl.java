@@ -110,9 +110,18 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
         try {
             actividad.complete();
 
+            int defaultDurationHours = volunteeringContextFacade.getConvocatoriaDurationHours(actividad.getConvocatoriaId());
             for (var record : actividad.getAsistencias()) {
-                if (record.isPresent() && record.getCertifiedHours() > 0) {
-                    volunteersContextFacade.addAccumulatedHours(record.getVolunteerId(), record.getCertifiedHours());
+                if (record.isPresent()) {
+                    int hoursToCredit = record.getCertifiedHours() > 0
+                            ? record.getCertifiedHours()
+                            : defaultDurationHours;
+                    if (record.getCertifiedHours() <= 0 && hoursToCredit > 0) {
+                        record.updateAttendance(true, hoursToCredit, record.getSupervisorNotes());
+                    }
+                    if (hoursToCredit > 0) {
+                        volunteersContextFacade.addAccumulatedHours(record.getVolunteerId(), hoursToCredit);
+                    }
                 }
             }
 

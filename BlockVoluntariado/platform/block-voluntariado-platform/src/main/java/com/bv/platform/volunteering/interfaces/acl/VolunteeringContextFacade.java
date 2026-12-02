@@ -71,4 +71,11 @@ public class VolunteeringContextFacade {
                 .map(Convocatoria::getOrganizationId)
                 .orElse(null);
     }
+
+    public int getConvocatoriaDurationHours(Long convocatoriaId) {
+        return fetchConvocatoriaById(convocatoriaId)
+                .map(Convocatoria::getHorario)
+                .map(h -> h.calculateDurationHours())
+                .orElse(4);
+    }
 }

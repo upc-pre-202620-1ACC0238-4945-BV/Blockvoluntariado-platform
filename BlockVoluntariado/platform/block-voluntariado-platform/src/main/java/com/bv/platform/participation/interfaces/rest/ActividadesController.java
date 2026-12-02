@@ -1,11 +1,13 @@
 package com.bv.platform.participation.interfaces.rest;
 
+import com.bv.platform.iam.interfaces.acl.IamContextFacade;
 import com.bv.platform.participation.application.commandservices.ParticipationCommandService;
 import com.bv.platform.participation.application.queryservices.ParticipationQueryService;
 import com.bv.platform.participation.domain.model.commands.AttendanceItem;
 import com.bv.platform.participation.domain.model.commands.CompleteActividadCommand;
 import com.bv.platform.participation.domain.model.commands.RecordBulkAttendanceCommand;
 import com.bv.platform.participation.domain.model.commands.StartActividadCommand;
+import com.bv.platform.participation.domain.model.entities.AttendanceRecord;
 import com.bv.platform.participation.domain.model.queries.GetActividadByConvocatoriaIdQuery;
 import com.bv.platform.participation.domain.model.queries.GetActividadByIdQuery;
 import com.bv.platform.participation.domain.model.queries.GetAttendanceListByActividadIdQuery;
@@ -17,6 +19,7 @@ import com.bv.platform.participation.interfaces.rest.transform.ActividadResource
 import com.bv.platform.participation.interfaces.rest.transform.AttendanceRecordResourceFromEntityAssembler;
 import com.bv.platform.participation.interfaces.rest.transform.CreateActividadCommandFromResourceAssembler;
 import com.bv.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
+import com.bv.platform.volunteers.interfaces.acl.VolunteersContextFacade;
 import io.swagger.v3.oas.annotations.Operation;
 import io.swagger.v3.oas.annotations.security.SecurityRequirement;
 import io.swagger.v3.oas.annotations.tags.Tag;
@@ -37,11 +40,32 @@ public class ActividadesController {
 
     private final ParticipationCommandService commandService;
     private final ParticipationQueryService queryService;
+    private final VolunteersContextFacade volunteersContextFacade;
+    private final IamContextFacade iamContextFacade;
 
     public ActividadesController(ParticipationCommandService commandService,
-                                 ParticipationQueryService queryService) {
+                                 ParticipationQueryService queryService,
+                                 VolunteersContextFacade volunteersContextFacade,
+                                 IamContextFacade iamContextFacade) {
         this.commandService = commandService;
         this.queryService = queryService;
+        this.volunteersContextFacade = volunteersContextFacade;
+        this.iamContextFacade = iamContextFacade;
+    }
+
+    private AttendanceRecordResource toAttendanceResource(AttendanceRecord entity) {
+        String volName = volunteersContextFacade.getVolunteerFullName(entity.getVolunteerId());
+        Long userId = volunteersContextFacade.getVolunteerUserId(entity.getVolunteerId());
+        String username = (userId != null && userId > 0) ? iamContextFacade.fetchUsernameByUserId(userId) : null;
+        return AttendanceRecordResourceFromEntityAssembler.toResourceFromEntity(
+                entity,
+                volName,
+                (username != null && !username.isBlank()) ? username : null
+        );
+    }
+
+    private ActividadResource toActividadResource(com.bv.platform.participation.domain.model.aggregates.ActividadVoluntariado a) {
+        return ActividadResourceFromEntityAssembler.toResourceFromEntity(a, this::toAttendanceResource);
     }
 
     @PostMapping
@@ -51,7 +75,7 @@ public class ActividadesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ActividadResourceFromEntityAssembler::toResourceFromEntity,
+                this::toActividadResource,
                 HttpStatus.CREATED
         );
     }
@@ -62,7 +86,7 @@ public class ActividadesController {
         var query = new GetActividadByIdQuery(actividadId);
         var actividad = queryService.handle(query);
         return actividad
-                .map(ActividadResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toActividadResource)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -73,7 +97,7 @@ public class ActividadesController {
         var query = new GetActividadByConvocatoriaIdQuery(convocatoriaId);
         var actividad = queryService.handle(query);
         return actividad
-                .map(ActividadResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toActividadResource)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -84,7 +108,7 @@ public class ActividadesController {
         var query = new GetAttendanceListByActividadIdQuery(actividadId);
         var records = queryService.handle(query);
         var resources = records.stream()
-                .map(AttendanceRecordResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toAttendanceResource)
                 .toList();
         return ResponseEntity.ok(resources);
     }
@@ -110,7 +134,7 @@ public class ActividadesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ActividadResourceFromEntityAssembler::toResourceFromEntity,
+                this::toActividadResource,
                 HttpStatus.OK
         );
     }
@@ -122,7 +146,7 @@ public class ActividadesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ActividadResourceFromEntityAssembler::toResourceFromEntity,
+                this::toActividadResource,
                 HttpStatus.OK
         );
     }
@@ -134,7 +158,7 @@ public class ActividadesController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ActividadResourceFromEntityAssembler::toResourceFromEntity,
+                this::toActividadResource,
                 HttpStatus.OK
         );
     }

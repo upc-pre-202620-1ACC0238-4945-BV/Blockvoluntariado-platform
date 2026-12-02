@@ -114,7 +114,14 @@ class ApplicationAndRecognitionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ACEPTADA"));
 
-        // Create activity & record attendance
+        // Reject certificate issuance before activity starts/completes
+        mockMvc.perform(post("/api/v1/volunteers/" + volunteerId + "/certificados")
+                        .header("Authorization", "Bearer " + ongToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"convocatoriaId\": " + convocatoriaId + "}"))
+                .andExpect(status().is4xxClientError());
+
+        // Create activity, start it, record attendance (using schedule duration 3h), and complete activity
         var actMap = JsonParserFactory.getJsonParser().parseMap(
                 mockMvc.perform(post("/api/v1/actividades")
                                 .header("Authorization", "Bearer " + ongToken)
@@ -126,29 +133,57 @@ class ApplicationAndRecognitionIntegrationTest {
                         .andReturn().getResponse().getContentAsString());
         long actividadId = ((Number) actMap.get("id")).longValue();
 
+        mockMvc.perform(patch("/api/v1/actividades/" + actividadId + "/iniciar")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk());
+
         mockMvc.perform(post("/api/v1/actividades/" + actividadId + "/asistencias")
                         .header("Authorization", "Bearer " + ongToken)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
-                                {"postulacionId": %d, "volunteerId": %d, "isPresent": true, "certifiedHours": 4, "supervisorNotes": "Completed"}
+                                {"attendances": [{"postulacionId": %d, "volunteerId": %d, "isPresent": true, "certifiedHours": 0, "supervisorNotes": "Completed"}]}
                                 """.formatted(postulacionId, volunteerId)))
                 .andExpect(status().isOk());
 
-        // Issue certificate & verify publicly
+        mockMvc.perform(patch("/api/v1/actividades/" + actividadId + "/finalizar")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk());
+
+        // Update NGO profile and verify enriched names on certificates & applications
+        mockMvc.perform(put("/api/v1/organizations/me")
+                        .header("Authorization", "Bearer " + ongToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {"organizationName": "Fundacion Impacto Peru", "ruc": "20123456789", "district": "Barranco"}
+                                """))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.organizationName").value("Fundacion Impacto Peru"));
+
+        // Issue certificate & verify enriched details + calculated schedule hours (10:00..13:00 = 3h)
         var certMap = JsonParserFactory.getJsonParser().parseMap(
                 mockMvc.perform(post("/api/v1/volunteers/" + volunteerId + "/certificados")
                                 .header("Authorization", "Bearer " + ongToken)
                                 .contentType(MediaType.APPLICATION_JSON)
-                                .content("{\"convocatoriaId\": " + convocatoriaId + ", \"accreditedHours\": 4}"))
+                                .content("{\"convocatoriaId\": " + convocatoriaId + "}"))
                         .andExpect(status().isCreated())
                         .andExpect(jsonPath("$.integrityVerified").value(true))
                         .andExpect(jsonPath("$.verificationMethod").value("SHA-256 + Server HMAC-SHA256"))
+                        .andExpect(jsonPath("$.accreditedHours").value(3))
+                        .andExpect(jsonPath("$.convocatoriaTitle").value("Digital Literacy " + suffix))
+                        .andExpect(jsonPath("$.organizationName").value("Fundacion Impacto Peru"))
                         .andReturn().getResponse().getContentAsString());
         String hash = (String) certMap.get("verificationHash");
+
+        mockMvc.perform(get("/api/v1/convocatorias/" + convocatoriaId + "/postulantes")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].volunteerUsername").value(studentEmail))
+                .andExpect(jsonPath("$[0].convocatoriaTitle").value("Digital Literacy " + suffix));
 
         mockMvc.perform(get("/api/v1/certificados/verificar/" + hash))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationHash").value(hash))
-                .andExpect(jsonPath("$.integrityVerified").value(true));
+                .andExpect(jsonPath("$.integrityVerified").value(true))
+                .andExpect(jsonPath("$.convocatoriaTitle").value("Digital Literacy " + suffix));
     }
 }

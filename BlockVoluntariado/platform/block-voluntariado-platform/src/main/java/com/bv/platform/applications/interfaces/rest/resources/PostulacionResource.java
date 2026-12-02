@@ -9,5 +9,22 @@ public record PostulacionResource(
         String status,
         String motivationMessage,
         String rejectionReason,
-        LocalDateTime appliedAt
-) {}
+        LocalDateTime appliedAt,
+        String convocatoriaTitle,
+        String organizationName,
+        String volunteerName,
+        String volunteerUsername
+) {
+    public PostulacionResource(
+            Long id,
+            Long convocatoriaId,
+            Long volunteerId,
+            String status,
+            String motivationMessage,
+            String rejectionReason,
+            LocalDateTime appliedAt
+    ) {
+        this(id, convocatoriaId, volunteerId, status, motivationMessage, rejectionReason, appliedAt,
+                null, null, null, null);
+    }
+}

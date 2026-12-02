@@ -4,6 +4,7 @@ import com.bv.platform.participation.domain.model.aggregates.ActividadVoluntaria
 import com.bv.platform.participation.interfaces.rest.resources.ActividadResource;
 
 import java.util.List;
+import java.util.function.Function;
 
 public final class ActividadResourceFromEntityAssembler {
 
@@ -11,11 +12,18 @@ public final class ActividadResourceFromEntityAssembler {
     }
 
     public static ActividadResource toResourceFromEntity(ActividadVoluntariado entity) {
+        return toResourceFromEntity(entity, AttendanceRecordResourceFromEntityAssembler::toResourceFromEntity);
+    }
+
+    public static ActividadResource toResourceFromEntity(
+            ActividadVoluntariado entity,
+            Function<com.bv.platform.participation.domain.model.entities.AttendanceRecord, com.bv.platform.participation.interfaces.rest.resources.AttendanceRecordResource> mapper
+    ) {
         if (entity == null) return null;
 
         var asistencias = entity.getAsistencias() != null
                 ? entity.getAsistencias().stream()
-                .map(AttendanceRecordResourceFromEntityAssembler::toResourceFromEntity)
+                .map(mapper)
                 .toList()
                 : List.<com.bv.platform.participation.interfaces.rest.resources.AttendanceRecordResource>of();
 

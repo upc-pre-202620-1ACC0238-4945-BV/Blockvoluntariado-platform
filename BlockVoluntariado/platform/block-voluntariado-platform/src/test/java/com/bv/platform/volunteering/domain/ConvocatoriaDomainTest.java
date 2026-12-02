@@ -85,4 +85,15 @@ class ConvocatoriaDomainTest {
         assertThrows(IllegalStateException.class, () ->
                 convocatoria.update("New Title", "Desc", "Community", 5, convocatoria.getHorario(), convocatoria.getUbicacion()));
     }
+
+    @Test
+    void shouldCalculateSingleDayAndMultiDayScheduleHours() {
+        LocalDate start = LocalDate.of(2026, 12, 10);
+        LocalDate sameDay = LocalDate.of(2026, 12, 10);
+        LocalDate thirdDay = LocalDate.of(2026, 12, 12);
+
+        assertEquals(3, Horario.of(start, sameDay, "09:00", "12:00").calculateDurationHours());
+        assertEquals(12, Horario.of(start, thirdDay, "09:00", "13:00").calculateDurationHours());
+        assertEquals(1, Horario.of(start, sameDay, "10:00", "10:20").calculateDurationHours());
+    }
 }

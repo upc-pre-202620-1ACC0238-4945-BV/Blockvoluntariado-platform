@@ -1,5 +1,6 @@
 package com.bv.platform.recognition.application.internal.queryservices;
 
+import com.bv.platform.organizations.interfaces.acl.OrganizationsContextFacade;
 import com.bv.platform.recognition.application.queryservices.GamificationQueryService;
 import com.bv.platform.recognition.domain.model.aggregates.DigitalCertificate;
 import com.bv.platform.recognition.domain.model.valueobjects.GamificationBadge;
@@ -17,11 +18,14 @@ public class GamificationQueryServiceImpl implements GamificationQueryService {
 
     private final DigitalCertificateRepository certificateRepository;
     private final VolunteeringContextFacade volunteeringContextFacade;
+    private final OrganizationsContextFacade organizationsContextFacade;
 
     public GamificationQueryServiceImpl(DigitalCertificateRepository certificateRepository,
-                                        VolunteeringContextFacade volunteeringContextFacade) {
+                                        VolunteeringContextFacade volunteeringContextFacade,
+                                        OrganizationsContextFacade organizationsContextFacade) {
         this.certificateRepository = certificateRepository;
         this.volunteeringContextFacade = volunteeringContextFacade;
+        this.organizationsContextFacade = organizationsContextFacade;
     }
 
     @Override
@@ -70,7 +74,7 @@ public class GamificationQueryServiceImpl implements GamificationQueryService {
         return certificates.stream().map(c -> {
             String title = volunteeringContextFacade.getConvocatoriaTitle(c.getConvocatoriaId());
             Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(c.getConvocatoriaId());
-            String orgName = orgId != null ? "Organización #" + orgId : "Organización Aliada";
+            String orgName = organizationsContextFacade.getOrganizationName(orgId);
 
             return new VolunteerHistoryItemResource(
                     c.getConvocatoriaId(),

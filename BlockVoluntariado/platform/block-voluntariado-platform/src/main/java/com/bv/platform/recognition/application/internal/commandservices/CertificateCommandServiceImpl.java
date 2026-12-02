@@ -53,12 +53,24 @@ public class CertificateCommandServiceImpl implements CertificateCommandService 
             return Result.failure(ApplicationError.conflict("DigitalCertificate", "El certificado para esta convocatoria ya fue emitido previamente."));
         }
 
-        int hours = (command.accreditedHours() != null && command.accreditedHours() > 0)
-                ? command.accreditedHours()
-                : participationContextFacade.getCertifiedHours(command.volunteerId(), command.convocatoriaId());
+        if (!participationContextFacade.hasCompletedParticipation(command.volunteerId(), command.convocatoriaId())) {
+            return Result.failure(ApplicationError.businessRuleViolation(
+                    "CERTIFICATE_NOT_ELIGIBLE",
+                    "Solo se puede emitir el certificado cuando la actividad haya finalizado (COMPLETADA) y el voluntario tenga asistencia marcada."
+            ));
+        }
 
-        if (hours <= 0) {
-            hours = 4; // Default standard hours if none registered in field activity
+        int certifiedHours = participationContextFacade.getCertifiedHours(command.volunteerId(), command.convocatoriaId());
+        int scheduledHours = volunteeringContextFacade.getConvocatoriaDurationHours(command.convocatoriaId());
+        int hours;
+        if (certifiedHours > 0) {
+            hours = certifiedHours;
+        } else if (scheduledHours > 0) {
+            hours = scheduledHours;
+        } else if (command.accreditedHours() != null && command.accreditedHours() > 0) {
+            hours = command.accreditedHours();
+        } else {
+            hours = 4;
         }
 
         var certificate = new DigitalCertificate(command.volunteerId(), command.convocatoriaId(), hours, certificateHmacSecret);
