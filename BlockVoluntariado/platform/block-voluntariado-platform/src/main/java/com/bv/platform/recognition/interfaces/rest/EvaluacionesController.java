@@ -65,6 +65,12 @@ public class EvaluacionesController {
         if (entity.getTipoEvaluador() == TipoEvaluador.VOLUNTARIO) {
             name = volunteersContextFacade.getVolunteerFullName(entity.getEvaluadorId());
             Long userId = volunteersContextFacade.getVolunteerUserId(entity.getEvaluadorId());
+            if ((name == null || name.isBlank()) && entity.getEvaluadorId() != null) {
+                name = volunteersContextFacade.getVolunteerFullNameByUserId(entity.getEvaluadorId());
+                if (userId == null || userId <= 0) {
+                    userId = entity.getEvaluadorId();
+                }
+            }
             if (userId != null && userId > 0) {
                 username = iamContextFacade.fetchUsernameByUserId(userId);
             }
@@ -130,8 +136,13 @@ public class EvaluacionesController {
                                                 Authentication authentication) {
         Long volunteerId = null;
         if (resource.evaluadorId() != null && resource.evaluadorId() > 0) {
-            volunteerId = resource.evaluadorId();
-        } else if (authentication != null && authentication.isAuthenticated()) {
+            if (volunteersContextFacade.existsVolunteer(resource.evaluadorId())) {
+                volunteerId = resource.evaluadorId();
+            } else {
+                volunteerId = volunteersContextFacade.getVolunteerIdByUserId(resource.evaluadorId());
+            }
+        }
+        if ((volunteerId == null || volunteerId <= 0) && authentication != null && authentication.isAuthenticated()) {
             var userId = iamContextFacade.fetchUserIdByUsername(authentication.getName());
             if (userId != null && userId > 0) {
                 volunteerId = volunteersContextFacade.getVolunteerIdByUserId(userId);
@@ -148,6 +159,9 @@ public class EvaluacionesController {
         result.toOptional().ifPresent(ev -> {
             try {
                 String studentName = volunteersContextFacade.getVolunteerFullName(ev.getEvaluadorId());
+                if (studentName == null || studentName.isBlank()) {
+                    studentName = volunteersContextFacade.getVolunteerFullNameByUserId(ev.getEvaluadorId());
+                }
                 if (studentName == null || studentName.isBlank()) {
                     studentName = "Un voluntario";
                 }

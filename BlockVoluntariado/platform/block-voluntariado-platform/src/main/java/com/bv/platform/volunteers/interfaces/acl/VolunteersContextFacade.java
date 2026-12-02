@@ -45,6 +45,13 @@ public class VolunteersContextFacade {
                 .orElse(null);
     }
 
+    public String getVolunteerFullNameByUserId(Long userId) {
+        if (userId == null) return null;
+        return queryService.handle(new GetVolunteerProfileByUserIdQuery(userId))
+                .map(profile -> profile.getName() != null ? profile.getName().getFullName() : null)
+                .orElse(null);
+    }
+
     public Long getVolunteerUserId(Long volunteerId) {
         if (volunteerId == null) return null;
         return queryService.handle(new GetVolunteerProfileByIdQuery(volunteerId))
