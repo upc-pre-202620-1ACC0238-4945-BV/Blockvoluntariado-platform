@@ -1,6 +1,7 @@
 package com.bv.platform.volunteering.interfaces.rest;
 
 import com.bv.platform.iam.interfaces.acl.IamContextFacade;
+import com.bv.platform.organizations.interfaces.acl.OrganizationsContextFacade;
 import com.bv.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
 import com.bv.platform.volunteering.application.commandservices.ConvocatoriaCommandService;
 import com.bv.platform.volunteering.application.queryservices.ConvocatoriaQueryService;
@@ -36,13 +37,21 @@ public class ConvocatoriasController {
     private final ConvocatoriaCommandService commandService;
     private final ConvocatoriaQueryService queryService;
     private final IamContextFacade iamContextFacade;
+    private final OrganizationsContextFacade organizationsContextFacade;
 
     public ConvocatoriasController(ConvocatoriaCommandService commandService,
                                   ConvocatoriaQueryService queryService,
-                                  IamContextFacade iamContextFacade) {
+                                  IamContextFacade iamContextFacade,
+                                  OrganizationsContextFacade organizationsContextFacade) {
         this.commandService = commandService;
         this.queryService = queryService;
         this.iamContextFacade = iamContextFacade;
+        this.organizationsContextFacade = organizationsContextFacade;
+    }
+
+    private ConvocatoriaResource toResource(com.bv.platform.volunteering.domain.model.aggregates.Convocatoria c) {
+        String orgName = organizationsContextFacade.getOrganizationName(c.getOrganizationId());
+        return ConvocatoriaResourceFromEntityAssembler.toResourceFromEntity(c, orgName);
     }
 
     @PostMapping
@@ -62,7 +71,7 @@ public class ConvocatoriasController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.CREATED
         );
     }
@@ -94,7 +103,7 @@ public class ConvocatoriasController {
         var query = new GetFilteredConvocatoriasQuery(filterCause, filterDistrict, filterStatus);
         var convocatorias = queryService.handle(query);
         var resources = convocatorias.stream()
-                .map(ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .toList();
 
         return ResponseEntity.ok(resources);
@@ -106,7 +115,7 @@ public class ConvocatoriasController {
         var query = new GetConvocatoriaByIdQuery(convocatoriaId);
         var convocatoria = queryService.handle(query);
         return convocatoria
-                .map(ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.notFound().build());
     }
@@ -120,7 +129,7 @@ public class ConvocatoriasController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -133,7 +142,7 @@ public class ConvocatoriasController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -146,7 +155,7 @@ public class ConvocatoriasController {
         var result = commandService.handle(command);
         return ResponseEntityAssembler.toResponseEntityFromResult(
                 result,
-                ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity,
+                this::toResource,
                 HttpStatus.OK
         );
     }
@@ -158,7 +167,7 @@ public class ConvocatoriasController {
         var query = new GetConvocatoriasByOrganizationIdQuery(organizationId);
         var convocatorias = queryService.handle(query);
         var resources = convocatorias.stream()
-                .map(ConvocatoriaResourceFromEntityAssembler::toResourceFromEntity)
+                .map(this::toResource)
                 .toList();
         return ResponseEntity.ok(resources);
     }

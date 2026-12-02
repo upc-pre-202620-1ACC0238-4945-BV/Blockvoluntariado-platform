@@ -11,6 +11,7 @@ import com.bv.platform.iam.interfaces.rest.resources.SignInResource;
 import com.bv.platform.iam.interfaces.rest.resources.SignUpResource;
 import com.bv.platform.iam.interfaces.rest.transform.AuthenticatedUserResourceFromEntityAssembler;
 import com.bv.platform.iam.interfaces.rest.transform.UserResourceFromEntityAssembler;
+import com.bv.platform.organizations.interfaces.acl.OrganizationsContextFacade;
 import com.bv.platform.shared.interfaces.rest.resources.MessageResource;
 import com.bv.platform.shared.interfaces.rest.transform.ResponseEntityAssembler;
 import com.bv.platform.volunteers.application.commandservices.VolunteerCommandService;
@@ -40,13 +41,16 @@ public class AuthController {
     private final UserCommandService userCommandService;
     private final VolunteersContextFacade volunteersContextFacade;
     private final VolunteerCommandService volunteerCommandService;
+    private final OrganizationsContextFacade organizationsContextFacade;
 
     public AuthController(UserCommandService userCommandService,
                           VolunteersContextFacade volunteersContextFacade,
-                          VolunteerCommandService volunteerCommandService) {
+                          VolunteerCommandService volunteerCommandService,
+                          OrganizationsContextFacade organizationsContextFacade) {
         this.userCommandService = userCommandService;
         this.volunteersContextFacade = volunteersContextFacade;
         this.volunteerCommandService = volunteerCommandService;
+        this.organizationsContextFacade = organizationsContextFacade;
     }
 
     @PostMapping("/register/student")
@@ -81,6 +85,9 @@ public class AuthController {
     public ResponseEntity<?> registerOrganization(@Valid @RequestBody SignUpResource resource) {
         var command = new SignUpCommand(resource.email(), resource.password(), List.of(new Role(Roles.ROLE_ORGANIZATION)));
         var result = userCommandService.handle(command);
+        result.toOptional().ifPresent(user ->
+                organizationsContextFacade.initializeDefaultProfile(user.getId(), user.getUsername())
+        );
         return ResponseEntityAssembler.toResponseEntityFromResult(result, UserResourceFromEntityAssembler::toResourceFromEntity, HttpStatus.CREATED);
     }
 

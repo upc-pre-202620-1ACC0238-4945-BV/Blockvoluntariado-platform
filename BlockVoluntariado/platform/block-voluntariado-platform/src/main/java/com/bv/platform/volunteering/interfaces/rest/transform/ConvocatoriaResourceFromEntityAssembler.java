@@ -11,6 +11,10 @@ public final class ConvocatoriaResourceFromEntityAssembler {
     }
 
     public static ConvocatoriaResource toResourceFromEntity(Convocatoria entity) {
+        return toResourceFromEntity(entity, null);
+    }
+
+    public static ConvocatoriaResource toResourceFromEntity(Convocatoria entity, String organizationName) {
         if (entity == null) return null;
 
         HorarioResource horarioResource = null;
@@ -36,6 +40,7 @@ public final class ConvocatoriaResourceFromEntityAssembler {
         return new ConvocatoriaResource(
                 entity.getId(),
                 entity.getOrganizationId(),
+                organizationName,
                 entity.getTitle(),
                 entity.getDescription(),
                 entity.getCauseType(),

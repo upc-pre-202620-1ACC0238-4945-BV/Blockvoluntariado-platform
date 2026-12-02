@@ -50,6 +50,21 @@ CREATE TABLE IF NOT EXISTS volunteer_profiles (
     CONSTRAINT fk_volunteer_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
+CREATE TABLE IF NOT EXISTS organization_profiles (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    user_id BIGINT NOT NULL UNIQUE,
+    organization_name VARCHAR(150) NOT NULL,
+    ruc VARCHAR(20),
+    phone_number VARCHAR(30),
+    district VARCHAR(100),
+    address VARCHAR(255),
+    description VARCHAR(1000),
+    website VARCHAR(255),
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+    CONSTRAINT fk_organization_profiles_user FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
 -- 3. Volunteering Management Bounded Context
 CREATE TABLE IF NOT EXISTS convocatorias (
     id BIGINT AUTO_INCREMENT PRIMARY KEY,
