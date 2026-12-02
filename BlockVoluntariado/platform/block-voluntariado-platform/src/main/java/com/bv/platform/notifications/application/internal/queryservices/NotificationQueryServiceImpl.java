@@ -25,7 +25,12 @@ public class NotificationQueryServiceImpl implements NotificationQueryService {
 
     @Override
     public List<Notification> handle(GetUserNotificationsQuery query) {
-        return notificationRepository.findByUserId(query.userId());
+        return notificationRepository.findByUserId(query.userId()).stream()
+                .sorted((a, b) -> Long.compare(
+                        b.getId() != null ? b.getId() : 0L,
+                        a.getId() != null ? a.getId() : 0L
+                ))
+                .toList();
     }
 
     @Override

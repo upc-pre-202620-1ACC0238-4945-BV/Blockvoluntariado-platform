@@ -7,6 +7,8 @@ import com.bv.platform.applications.domain.model.commands.CancelPostulacionComma
 import com.bv.platform.applications.domain.model.commands.CreatePostulacionCommand;
 import com.bv.platform.applications.domain.model.commands.RejectPostulacionCommand;
 import com.bv.platform.applications.domain.repositories.PostulacionRepository;
+import com.bv.platform.notifications.domain.model.valueobjects.NotificationType;
+import com.bv.platform.notifications.interfaces.acl.NotificationsContextFacade;
 import com.bv.platform.shared.application.result.ApplicationError;
 import com.bv.platform.shared.application.result.Result;
 import com.bv.platform.volunteering.interfaces.acl.VolunteeringContextFacade;
@@ -19,13 +21,16 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
     private final PostulacionRepository repository;
     private final VolunteeringContextFacade volunteeringContextFacade;
     private final VolunteersContextFacade volunteersContextFacade;
+    private final NotificationsContextFacade notificationsContextFacade;
 
     public PostulacionCommandServiceImpl(PostulacionRepository repository,
                                          VolunteeringContextFacade volunteeringContextFacade,
-                                         VolunteersContextFacade volunteersContextFacade) {
+                                         VolunteersContextFacade volunteersContextFacade,
+                                         NotificationsContextFacade notificationsContextFacade) {
         this.repository = repository;
         this.volunteeringContextFacade = volunteeringContextFacade;
         this.volunteersContextFacade = volunteersContextFacade;
+        this.notificationsContextFacade = notificationsContextFacade;
     }
 
     @Override
@@ -64,6 +69,22 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
 
         var postulacion = new Postulacion(command.convocatoriaId(), command.volunteerId(), command.motivationMessage());
         var saved = repository.save(postulacion);
+        notifySafely(() -> {
+            Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(saved.getConvocatoriaId());
+            if (orgId != null && orgId > 0) {
+                String title = volunteeringContextFacade.getConvocatoriaTitle(saved.getConvocatoriaId());
+                String volName = volunteersContextFacade.getVolunteerFullName(saved.getVolunteerId());
+                if (volName == null || volName.isBlank()) {
+                    volName = "Voluntario #" + saved.getVolunteerId();
+                }
+                notificationsContextFacade.sendNotification(
+                        orgId,
+                        "Nueva postulación en " + title,
+                        volName + " solicitó unirse a tu proyecto de voluntariado.",
+                        NotificationType.POSTULACION
+                );
+            }
+        });
         return Result.success(saved);
     }
 
@@ -90,6 +111,18 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var saved = repository.save(postulacion);
+        notifySafely(() -> {
+            Long userId = volunteersContextFacade.getVolunteerUserId(saved.getVolunteerId());
+            if (userId != null && userId > 0) {
+                String title = volunteeringContextFacade.getConvocatoriaTitle(saved.getConvocatoriaId());
+                notificationsContextFacade.sendNotification(
+                        userId,
+                        "¡Postulación aceptada!",
+                        "Fuiste aceptado en el voluntariado \"" + title + "\".",
+                        NotificationType.POSTULACION
+                );
+            }
+        });
         return Result.success(saved);
     }
 
@@ -112,6 +145,21 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var saved = repository.save(postulacion);
+        notifySafely(() -> {
+            Long userId = volunteersContextFacade.getVolunteerUserId(saved.getVolunteerId());
+            if (userId != null && userId > 0) {
+                String title = volunteeringContextFacade.getConvocatoriaTitle(saved.getConvocatoriaId());
+                String reason = (saved.getRejectionReason() != null && !saved.getRejectionReason().isBlank())
+                        ? " Motivo: " + saved.getRejectionReason()
+                        : "";
+                notificationsContextFacade.sendNotification(
+                        userId,
+                        "Actualización de postulación",
+                        "Tu postulación a \"" + title + "\" no fue seleccionada." + reason,
+                        NotificationType.POSTULACION
+                );
+            }
+        });
         return Result.success(saved);
     }
 
@@ -134,6 +182,29 @@ public class PostulacionCommandServiceImpl implements PostulacionCommandService 
         }
 
         var saved = repository.save(postulacion);
+        notifySafely(() -> {
+            Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(saved.getConvocatoriaId());
+            if (orgId != null && orgId > 0) {
+                String title = volunteeringContextFacade.getConvocatoriaTitle(saved.getConvocatoriaId());
+                String volName = volunteersContextFacade.getVolunteerFullName(saved.getVolunteerId());
+                if (volName == null || volName.isBlank()) {
+                    volName = "Voluntario #" + saved.getVolunteerId();
+                }
+                notificationsContextFacade.sendNotification(
+                        orgId,
+                        "Postulación retirada en " + title,
+                        volName + " canceló su postulación.",
+                        NotificationType.POSTULACION
+                );
+            }
+        });
         return Result.success(saved);
+    }
+
+    private void notifySafely(Runnable task) {
+        try {
+            task.run();
+        } catch (Exception ignored) {
+        }
     }
 }

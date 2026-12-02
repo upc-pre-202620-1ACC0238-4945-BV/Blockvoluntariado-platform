@@ -1,6 +1,8 @@
 package com.bv.platform.participation.application.internal.commandservices;
 
 import com.bv.platform.applications.interfaces.acl.ApplicationsContextFacade;
+import com.bv.platform.notifications.domain.model.valueobjects.NotificationType;
+import com.bv.platform.notifications.interfaces.acl.NotificationsContextFacade;
 import com.bv.platform.participation.application.commandservices.ParticipationCommandService;
 import com.bv.platform.participation.domain.model.aggregates.ActividadVoluntariado;
 import com.bv.platform.participation.domain.model.commands.CompleteActividadCommand;
@@ -24,15 +26,18 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
     private final VolunteeringContextFacade volunteeringContextFacade;
     private final ApplicationsContextFacade applicationsContextFacade;
     private final VolunteersContextFacade volunteersContextFacade;
+    private final NotificationsContextFacade notificationsContextFacade;
 
     public ParticipationCommandServiceImpl(ActividadRepository repository,
                                            VolunteeringContextFacade volunteeringContextFacade,
                                            ApplicationsContextFacade applicationsContextFacade,
-                                           VolunteersContextFacade volunteersContextFacade) {
+                                           VolunteersContextFacade volunteersContextFacade,
+                                           NotificationsContextFacade notificationsContextFacade) {
         this.repository = repository;
         this.volunteeringContextFacade = volunteeringContextFacade;
         this.applicationsContextFacade = applicationsContextFacade;
         this.volunteersContextFacade = volunteersContextFacade;
+        this.notificationsContextFacade = notificationsContextFacade;
     }
 
     @Override
@@ -82,6 +87,19 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
             syncAcceptedApplicants(actividad);
             actividad.start();
             var saved = repository.save(actividad);
+            notifySafely(() -> {
+                for (var entry : saved.getAsistencias()) {
+                    Long userId = volunteersContextFacade.getVolunteerUserId(entry.getVolunteerId());
+                    if (userId != null && userId > 0) {
+                        notificationsContextFacade.sendNotification(
+                                userId,
+                                "Actividad iniciada: " + saved.getTitulo(),
+                                "La jornada ya se encuentra EN CURSO. Ingresa para registrar tu asistencia.",
+                                NotificationType.ACTIVIDAD
+                        );
+                    }
+                }
+            });
             return Result.success(saved);
         } catch (IllegalStateException ex) {
             return Result.failure(ApplicationError.businessRuleViolation("INVALID_STATE_TRANSITION", ex.getMessage()));
@@ -122,6 +140,17 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
                     if (hoursToCredit > 0) {
                         volunteersContextFacade.addAccumulatedHours(record.getVolunteerId(), hoursToCredit);
                     }
+                    notifySafely(() -> {
+                        Long userId = volunteersContextFacade.getVolunteerUserId(record.getVolunteerId());
+                        if (userId != null && userId > 0) {
+                            notificationsContextFacade.sendNotification(
+                                    userId,
+                                    "Actividad finalizada: " + actividad.getTitulo(),
+                                    "La jornada finalizó y se acreditaron " + hoursToCredit + " horas de voluntariado.",
+                                    NotificationType.ACTIVIDAD
+                            );
+                        }
+                    });
                 }
             }
 
@@ -166,6 +195,8 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
         var actividad = existing.get();
         if (command.attendances() != null) {
             for (var item : command.attendances()) {
+                boolean wasPresent = actividad.getAsistencias().stream()
+                        .anyMatch(a -> a.getVolunteerId().equals(item.volunteerId()) && a.isPresent());
                 actividad.recordOrUpdateAttendance(
                         item.postulacionId(),
                         item.volunteerId(),
@@ -176,10 +207,34 @@ public class ParticipationCommandServiceImpl implements ParticipationCommandServ
                 if (actividad.isCompleted() && item.isPresent() && item.certifiedHours() > 0) {
                     volunteersContextFacade.addAccumulatedHours(item.volunteerId(), item.certifiedHours());
                 }
+                if (!wasPresent && item.isPresent()) {
+                    notifySafely(() -> {
+                        Long orgId = volunteeringContextFacade.getConvocatoriaOrganizationId(actividad.getConvocatoriaId());
+                        if (orgId != null && orgId > 0) {
+                            String volName = volunteersContextFacade.getVolunteerFullName(item.volunteerId());
+                            if (volName == null || volName.isBlank()) {
+                                volName = "Voluntario #" + item.volunteerId();
+                            }
+                            notificationsContextFacade.sendNotification(
+                                    orgId,
+                                    "Asistencia registrada",
+                                    volName + " marcó asistencia en \"" + actividad.getTitulo() + "\".",
+                                    NotificationType.ACTIVIDAD
+                            );
+                        }
+                    });
+                }
             }
         }
 
         var saved = repository.save(actividad);
         return Result.success(saved);
+    }
+
+    private void notifySafely(Runnable task) {
+        try {
+            task.run();
+        } catch (Exception ignored) {
+        }
     }
 }

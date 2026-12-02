@@ -1,5 +1,7 @@
 package com.bv.platform.recognition.application.internal.commandservices;
 
+import com.bv.platform.notifications.domain.model.valueobjects.NotificationType;
+import com.bv.platform.notifications.interfaces.acl.NotificationsContextFacade;
 import com.bv.platform.participation.interfaces.acl.ParticipationContextFacade;
 import com.bv.platform.recognition.application.commandservices.CertificateCommandService;
 import com.bv.platform.recognition.domain.model.aggregates.DigitalCertificate;
@@ -19,17 +21,20 @@ public class CertificateCommandServiceImpl implements CertificateCommandService 
     private final VolunteersContextFacade volunteersContextFacade;
     private final VolunteeringContextFacade volunteeringContextFacade;
     private final ParticipationContextFacade participationContextFacade;
+    private final NotificationsContextFacade notificationsContextFacade;
     private final String certificateHmacSecret;
 
     public CertificateCommandServiceImpl(DigitalCertificateRepository repository,
                                          VolunteersContextFacade volunteersContextFacade,
                                          VolunteeringContextFacade volunteeringContextFacade,
                                          ParticipationContextFacade participationContextFacade,
+                                         NotificationsContextFacade notificationsContextFacade,
                                          @Value("${recognition.certificate.hmac-secret:BlockVoluntariadoCertificateHmacSecretKey2026Upc}") String certificateHmacSecret) {
         this.repository = repository;
         this.volunteersContextFacade = volunteersContextFacade;
         this.volunteeringContextFacade = volunteeringContextFacade;
         this.participationContextFacade = participationContextFacade;
+        this.notificationsContextFacade = notificationsContextFacade;
         this.certificateHmacSecret = certificateHmacSecret;
     }
 
@@ -75,6 +80,19 @@ public class CertificateCommandServiceImpl implements CertificateCommandService 
 
         var certificate = new DigitalCertificate(command.volunteerId(), command.convocatoriaId(), hours, certificateHmacSecret);
         var saved = repository.save(certificate);
+        try {
+            Long userId = volunteersContextFacade.getVolunteerUserId(command.volunteerId());
+            if (userId != null && userId > 0) {
+                String title = volunteeringContextFacade.getConvocatoriaTitle(command.convocatoriaId());
+                notificationsContextFacade.sendNotification(
+                        userId,
+                        "¡Certificado digital emitido!",
+                        "Ya está disponible tu diploma por \"" + title + "\" (" + hours + " h).",
+                        NotificationType.CERTIFICADO
+                );
+            }
+        } catch (Exception ignored) {
+        }
         return Result.success(saved);
     }
 }

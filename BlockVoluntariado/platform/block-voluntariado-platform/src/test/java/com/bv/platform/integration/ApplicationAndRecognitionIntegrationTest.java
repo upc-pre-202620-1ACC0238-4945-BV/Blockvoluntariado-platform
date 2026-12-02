@@ -66,6 +66,28 @@ class ApplicationAndRecognitionIntegrationTest {
                         .andReturn().getResponse().getContentAsString());
         String studentToken = (String) studentLogin.get("token");
         long volunteerId = ((Number) studentLogin.get("volunteerId")).longValue();
+        long studentUserId = ((Number) studentLogin.get("id")).longValue();
+        long ongUserId = ((Number) ongLogin.get("id")).longValue();
+
+        // Student can update DNI, student code, and phone number
+        String customDni = "7" + String.format("%07d", Math.abs(suffix.hashCode()) % 10_000_000);
+        mockMvc.perform(put("/api/v1/volunteers/" + volunteerId + "/profile")
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("""
+                                {
+                                  "firstName": "Camila",
+                                  "lastName": "Rojas",
+                                  "dniDocument": "%s",
+                                  "universityName": "UPC",
+                                  "studentCode": "U202499999",
+                                  "phoneNumber": "+51 987654321"
+                                }
+                                """.formatted(customDni)))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.dniDocument").value(customDni))
+                .andExpect(jsonPath("$.studentCode").value("U202499999"))
+                .andExpect(jsonPath("$.phoneNumber").value("+51 987654321"));
 
         LocalDate date = LocalDate.now().plusDays(7);
         var convMap = JsonParserFactory.getJsonParser().parseMap(
@@ -184,6 +206,40 @@ class ApplicationAndRecognitionIntegrationTest {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.verificationHash").value(hash))
                 .andExpect(jsonPath("$.integrityVerified").value(true))
-                .andExpect(jsonPath("$.convocatoriaTitle").value("Digital Literacy " + suffix));
+                .andExpect(jsonPath("$.convocatoriaTitle").value("Digital Literacy " + suffix))
+                .andExpect(jsonPath("$.organizationId").value(ongUserId));
+
+        // Student evaluates ONG and ONG evaluates student -> notifications + participant summary
+        mockMvc.perform(post("/api/v1/evaluaciones/ong/" + ongUserId)
+                        .header("Authorization", "Bearer " + studentToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\": 5, \"feedback\": \"Excelente organizacion\"}"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.evaluadorName").value("Camila Rojas"))
+                .andExpect(jsonPath("$.evaluadorUsername").value(studentEmail));
+
+        mockMvc.perform(post("/api/v1/evaluaciones/voluntarios/" + volunteerId)
+                        .header("Authorization", "Bearer " + ongToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content("{\"score\": 5, \"feedback\": \"Voluntaria muy comprometida\"}"))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(get("/api/v1/evaluaciones/convocatoria/" + convocatoriaId + "/participantes")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].volunteerUsername").value(studentEmail))
+                .andExpect(jsonPath("$[0].averageScore").value(5.0))
+                .andExpect(jsonPath("$[0].totalReviews").value(1));
+
+        // Both ONG and student received event notifications
+        mockMvc.perform(get("/api/v1/usuarios/" + ongUserId + "/notificaciones")
+                        .header("Authorization", "Bearer " + ongToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(3)));
+
+        mockMvc.perform(get("/api/v1/usuarios/" + studentUserId + "/notificaciones")
+                        .header("Authorization", "Bearer " + studentToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(org.hamcrest.Matchers.greaterThanOrEqualTo(5)));
     }
 }

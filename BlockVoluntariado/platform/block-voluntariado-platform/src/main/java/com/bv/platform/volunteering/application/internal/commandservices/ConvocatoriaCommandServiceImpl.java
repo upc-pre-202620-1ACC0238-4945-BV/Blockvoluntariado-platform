@@ -1,5 +1,7 @@
 package com.bv.platform.volunteering.application.internal.commandservices;
 
+import com.bv.platform.notifications.domain.model.valueobjects.NotificationType;
+import com.bv.platform.notifications.interfaces.acl.NotificationsContextFacade;
 import com.bv.platform.shared.application.result.ApplicationError;
 import com.bv.platform.shared.application.result.Result;
 import com.bv.platform.volunteering.application.commandservices.ConvocatoriaCommandService;
@@ -11,15 +13,22 @@ import com.bv.platform.volunteering.domain.model.commands.UpdateConvocatoriaComm
 import com.bv.platform.volunteering.domain.model.valueobjects.Horario;
 import com.bv.platform.volunteering.domain.model.valueobjects.Ubicacion;
 import com.bv.platform.volunteering.domain.repositories.ConvocatoriaRepository;
+import com.bv.platform.volunteers.interfaces.acl.VolunteersContextFacade;
 import org.springframework.stereotype.Service;
 
 @Service
 public class ConvocatoriaCommandServiceImpl implements ConvocatoriaCommandService {
 
     private final ConvocatoriaRepository repository;
+    private final VolunteersContextFacade volunteersContextFacade;
+    private final NotificationsContextFacade notificationsContextFacade;
 
-    public ConvocatoriaCommandServiceImpl(ConvocatoriaRepository repository) {
+    public ConvocatoriaCommandServiceImpl(ConvocatoriaRepository repository,
+                                          VolunteersContextFacade volunteersContextFacade,
+                                          NotificationsContextFacade notificationsContextFacade) {
         this.repository = repository;
+        this.volunteersContextFacade = volunteersContextFacade;
+        this.notificationsContextFacade = notificationsContextFacade;
     }
 
     @Override
@@ -114,6 +123,18 @@ public class ConvocatoriaCommandServiceImpl implements ConvocatoriaCommandServic
         try {
             convocatoria.publish();
             var saved = repository.save(convocatoria);
+            try {
+                var userIds = volunteersContextFacade.getVolunteerUserIdsByCause(saved.getCauseType());
+                for (Long userId : userIds) {
+                    notificationsContextFacade.sendNotification(
+                            userId,
+                            "Nuevo voluntariado de " + saved.getCauseType(),
+                            "Se publicó \"" + saved.getTitle() + "\" acorde a tus causas de interés.",
+                            NotificationType.SISTEMA
+                    );
+                }
+            } catch (Exception ignored) {
+            }
             return Result.success(saved);
         } catch (IllegalStateException ex) {
             return Result.failure(ApplicationError.validationError("status", ex.getMessage()));
